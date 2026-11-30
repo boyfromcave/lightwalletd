@@ -226,8 +226,8 @@ def main():
                 check(True, 'YellowbackStreamer/%s' % m)
             except Exception as e:
                 check(False, 'YellowbackStreamer/%s: %s' % (m, e))
-        check(rpc('yed_getinfo')['rpcversion'] == 12 and rpc('yugen_getinfo')['rpcversion'] == 12,
-              'node rpcversion 12 (yed_getinfo, yugen_getinfo), and the server started its service on it')
+        check(rpc('yed_getinfo')['rpcversion'] in (12, 13) and rpc('yugen_getinfo')['rpcversion'] in (12, 13),
+              'node rpcversion 12 or 13 (yed_getinfo, yugen_getinfo), and the server started its service on it')
         log = open(lwd_log).read()
         bad = [l for l in log.splitlines() if 'overlong' in l or 'error parsing block' in l or 'level=fatal' in l]
         check(not bad, 'server log: no block parse error%s' % (': ' + bad[0][:200] if bad else ''))
