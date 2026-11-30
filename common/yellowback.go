@@ -62,7 +62,10 @@ const ServerVersion = "0.2-yec-lightwalletd"
 // This server passes those strings through unchanged and validates none of them, so 11 is
 // additive here too and 9 and 10 stay accepted.
 // 12 is the Yugen line (yugen_getinfo, new tx version group 0x59474e47); no yed_* shape change.
-const KnownRPCVersion = 12
+// 13 is the Yugen free-movement release: yugen_getinfo gains pool_cap_zat and pool_cap_next_zat,
+// getcoinbasetemplatefor gains yugenrun and yugenwithheld (fund no longer includes the record run).
+// This server reads none of those, so 12 and 13 are both accepted.
+const KnownRPCVersion = 13
 
 // MinRPCVersion is the oldest contract this server still serves (9: an 8 node prints pre-D-9
 // post-quantum addresses this server refuses).
