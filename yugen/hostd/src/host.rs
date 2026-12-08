@@ -23,8 +23,12 @@ pub type B48 = [u8; 48];
 pub const MAILBOX_FREE: usize = 8;
 /// Entries per mailbox page (L-3 "pages on overflow").
 pub const MAILBOX_PAGE: usize = 16;
-/// Most boundaries one sync covers (§17.8 item 1).
-pub const SYNC_MAX_PERIODS: usize = 96;
+/// Most boundaries one `yh_getsyncroots` reply covers (§17.8 item 1). One boundary every 16
+/// blocks (~20 min at 75 s blocks), so 65,536 boundaries is about 2.5 years of history; each
+/// `{"h":…,"n":…}` entry is at most ~30 bytes of JSON, so the reply stays under ~2 MB. The bound
+/// was 96, which made every wallet sync (wallets send no `since` and replay the whole history)
+/// fail once a host passed 96 boundaries. Paging with `since`/`until` is the longer-term fix.
+pub const SYNC_MAX_PERIODS: usize = 65_536;
 
 fn hx(b: &[u8]) -> String {
     hex::encode(b)
@@ -400,7 +404,7 @@ impl Host {
                     .map(|(bh, sn)| json!({"h": bh, "n": sn.n}))
                     .collect();
                 if counts.len() > SYNC_MAX_PERIODS {
-                    return Err("more than 96 periods: catch up in steps".into());
+                    return Err(format!("more than {SYNC_MAX_PERIODS} periods: catch up in steps"));
                 }
                 let sn = self.snap(h)?;
                 let root = self.roots.get(&h).ok_or("no note root at the boundary")?;

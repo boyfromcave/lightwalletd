@@ -142,3 +142,24 @@ fn mailbox_rules() {
 }
 
 const MAILBOX_FREE_T: usize = yugen_hostd::host::MAILBOX_FREE;
+
+#[test]
+fn sync_roots_cover_more_than_96_periods() {
+    // regression: a wallet sends no `since` and replays every boundary; past 96 boundaries the
+    // host used to refuse the call ("more than 96 periods").
+    let mut h = Host::open("P", tmp("p"), NET_REGTEST);
+    h.activation = Some(112);
+    let (l, r) = record(1);
+    assert!(put(&mut h, &l, &r, None));
+    let last = 112 + 16 * 120u32;
+    for height in 112..=last {
+        h.apply_block(&json!({"height": height, "hash": format!("{height:064x}"), "transfers": []})).unwrap();
+    }
+    let ra = h.call("yh_getsyncroots", &json!([])).unwrap();
+    let counts = ra["counts"].as_array().unwrap();
+    assert!(counts.len() > 96, "{} boundaries", counts.len());
+    assert_eq!(ra["h"].as_u64().unwrap() as u32, counts.last().unwrap()["h"].as_u64().unwrap() as u32);
+    // `since` still narrows the reply
+    let since = counts[counts.len() - 3]["h"].as_u64().unwrap();
+    assert_eq!(h.call("yh_getsyncroots", &json!([since])).unwrap()["counts"].as_array().unwrap().len(), 2);
+}

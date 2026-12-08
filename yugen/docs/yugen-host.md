@@ -12,7 +12,7 @@ Interface: JSON-RPC 1.0 over HTTP (no auth). Options: `-operator_file=F.json` (M
 |---|---|---|---|
 | `yh_gettransparency` | | {version, host, network, operator, software {name, version, commit}, logging, sync_height, epochs [{h, n, aroot, note_root, digest}]} | M-4 |
 | `yh_getinfo` | | host, network, activation, tip, sync_height, records | |
-| `yh_getsyncroots` | [since?] | h (latest boundary), aroot, n, locs, counts [{h,n}] after `since`, note_root (root after block h), tree_size | §17.5, §17.8 item 2 |
+| `yh_getsyncroots` | [since?] | h (latest boundary), aroot, n, locs, counts [{h,n}] after `since` (at most 65,536 boundaries, ~2.5 years, reply < ~2 MB; more is refused with "catch up in steps"), note_root (root after block h), tree_size | §17.5, §17.8 item 2 |
 | `yh_getlocators` | [from, h] | locators (hex32) of snapshot h from index `from` | §17.5 |
 | `yh_putrecord` | [locator, record, del_token?] | {accepted, index} (R-27) | §12.3 |
 | `yh_addrquery` | [h, dpf_key] | answer hex (ADDR_ENTRY bytes): XOR of the entries whose DPF bit is 1 | §17.6 |
