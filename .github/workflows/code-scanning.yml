@@ -13,7 +13,7 @@
 name: code-scanning
 on:
   push:
-    branches: ['upgrade/vault', 'upgrade/yugen']
+    branches: ['upgrade/vault', 'upgrade/yugen', 'upgrade/pqready']
     paths: ['contrib/secops/code-scanning-dismissals.json', '.github/workflows/code-scanning.yml']
   schedule:
     - cron: '53 3 * * *'

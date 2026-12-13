@@ -38,7 +38,7 @@ name: yellowback-tests
 # 0): its pushes run the push tier and the kogany leg.
 on:
   push:
-    branches: [ harden/yellowback, upgrade/vault, upgrade/yugen, upgrade/vault-in-term, upgrade/quantum-vaults, main, feature/yellowback-price-attest, 'ci/**', vaults/kogany-compat ]
+    branches: [ harden/yellowback, upgrade/vault, upgrade/yugen, upgrade/pqready, upgrade/vault-in-term, upgrade/quantum-vaults, main, feature/yellowback-price-attest, 'ci/**', vaults/kogany-compat ]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -117,8 +117,8 @@ jobs:
             ci/upgrade*|upgrade/vault)        node=upgrade/vault;                  required=--required ;;
             # upgrade/yugen: the Yugen commits change no vault or Yellowback contract, and ycash-dd
             # carries no upgrade/yugen until its recognise-and-refuse wave, so the fixtures are held
-            # to ycash-dd upgrade/vault until then.
-            ci/yugen*|upgrade/yugen)          node=upgrade/vault;                  required=--required ;;
+            # to ycash-dd upgrade/vault until then; upgrade/pqready (cut from upgrade/yugen) likewise.
+            ci/yugen*|upgrade/yugen|upgrade/pqready) node=upgrade/vault;           required=--required ;;
             *)                                node=feature/yellowback-price-attest; required= ;;
           esac
           scripts/sync-node-contracts.sh --check $required --github "$NODE_REPO_YCASH_DD" "$node"
@@ -166,7 +166,7 @@ jobs:
     # (yugen/scripts/deps.sh), yugen-falcon by the git rev yugen-ref names; the build is --locked
     # against yugen/Cargo.lock.
     # Runs only where the host exists: upgrade/yugen and the branches that carry its changes.
-    if: github.ref_name == 'upgrade/yugen' || github.base_ref == 'upgrade/yugen' || startsWith(github.ref_name, 'ci/yugen')
+    if: github.ref_name == 'upgrade/yugen' || github.base_ref == 'upgrade/yugen' || github.ref_name == 'upgrade/pqready' || github.base_ref == 'upgrade/pqready' || startsWith(github.ref_name, 'ci/yugen')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
