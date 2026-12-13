@@ -65,7 +65,11 @@ const ServerVersion = "0.2-yec-lightwalletd"
 // 13 is the Yugen free-movement release: yugen_getinfo gains pool_cap_zat and pool_cap_next_zat,
 // getcoinbasetemplatefor gains yugenrun and yugenwithheld (fund no longer includes the record run).
 // This server reads none of those, so 12 and 13 are both accepted.
-const KnownRPCVersion = 13
+// 14 is PQREADY (ycash6 doc/pqready.md): the upgrade slot before Vault (branch id 50515231, "PQReady"
+// in getblockchaininfo.upgrades) and its coinbase rule (getblocktemplate.pqcoinbase,
+// getcoinbasetemplatefor.pqcoinbase); no yed_*, vault_* or set_* shape change. GetChainInfo passes
+// every upgrade the node lists and consensus.nextblock through, so 14 is additive here too.
+const KnownRPCVersion = 14
 
 // MinRPCVersion is the oldest contract this server still serves (9: an 8 node prints pre-D-9
 // post-quantum addresses this server refuses).

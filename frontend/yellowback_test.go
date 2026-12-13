@@ -110,8 +110,10 @@ func (f *fakeNode) RawRequest(method string, params []json.RawMessage) (json.Raw
 
 // fakeBlockchainInfo is the stock RPC's answer on a regtest ycash-dd upgrade/vault node at height
 // 232 (every earlier upgrade active from height 1, the vault upgrade scheduled at 233 with
-// -nuparams=6d5b7a31:233), with the one case GetChainInfo exists for: the next block's branch id
-// differs from the tip's (the block before a network upgrade).
+// -nuparams=6d5b7a31:233, which implies PQREADY at the same height on a rpcversion 14 node), with the
+// one case GetChainInfo exists for: the next block's branch id differs from the tip's (the block
+// before a network upgrade). PQREADY and Vault at one height is the fast testnet's schedule: the
+// epoch from that block is Vault's, so nextblock is 6d5b7a31 and 50515231 is in force at no height.
 const fakeBlockchainInfo = `{"chain":"regtest","blocks":232,"bestblockhash":"0a27ab27467ff304d7d602ea5227a0d5410425a9809bdbb9331f8b4df0e15278",
  "upgrades":{"5ba81b19":{"name":"Overwinter","activationheight":1,"status":"active","info":"x"},
   "76b809bb":{"name":"Sapling","activationheight":1,"status":"active","info":"x"},
@@ -119,6 +121,7 @@ const fakeBlockchainInfo = `{"chain":"regtest","blocks":232,"bestblockhash":"0a2
   "8e471bd6":{"name":"Blossom","activationheight":1,"status":"active","info":"x"},
   "66314da3":{"name":"Heartwood","activationheight":1,"status":"active","info":"x"},
   "19bd2d2f":{"name":"Canopy","activationheight":1,"status":"active","info":"x"},
+  "50515231":{"name":"PQReady","activationheight":233,"status":"pending","info":"Ycash post-quantum transparent signatures and addresses"},
   "6d5b7a31":{"name":"Vault","activationheight":233,"status":"pending","info":"Ycash vault primitive (docs/plans/yellowback-upgrade-plan.md)"}},
  "consensus":{"chaintip":"19bd2d2f","nextblock":"6d5b7a31"}}`
 
@@ -1163,11 +1166,14 @@ func TestGetChainInfo(t *testing.T) {
 	for _, u := range got.Upgrades {
 		order = append(order, u.BranchId)
 	}
-	// height 1 ids in lexical order, then the pending one at 233
-	if want := []string{"19bd2d2f", "374d694f", "5ba81b19", "66314da3", "76b809bb", "8e471bd6", "6d5b7a31"}; !reflect.DeepEqual(order, want) {
+	// height 1 ids in lexical order, then the pending two at 233: PQREADY before Vault
+	if want := []string{"19bd2d2f", "374d694f", "5ba81b19", "66314da3", "76b809bb", "8e471bd6", "50515231", "6d5b7a31"}; !reflect.DeepEqual(order, want) {
 		t.Errorf("upgrades order = %v, want %v", order, want)
 	}
-	if last := got.Upgrades[6]; last.Name != "Vault" || last.Status != "pending" || last.ActivationHeight != 233 {
+	if pq := got.Upgrades[6]; pq.Name != "PQReady" || pq.Status != "pending" || pq.ActivationHeight != 233 {
+		t.Errorf("pending PQREADY: %+v", pq)
+	}
+	if last := got.Upgrades[7]; last.Name != "Vault" || last.Status != "pending" || last.ActivationHeight != 233 {
 		t.Errorf("pending upgrade: %+v", last)
 	}
 	if p := node.params["getblockchaininfo"]; len(p) != 0 {
@@ -1281,7 +1287,7 @@ func TestUnaryInfoPQ(t *testing.T) {
 		t.Fatal(err)
 	}
 	pq := info.GetParams().GetPq()
-	if !common.RPCVersionAccepted(info.GetRpcversion()) || common.KnownRPCVersion != 13 || common.MinRPCVersion != 9 || pq == nil {
+	if !common.RPCVersionAccepted(info.GetRpcversion()) || common.KnownRPCVersion != 14 || common.MinRPCVersion != 9 || pq == nil {
 		t.Fatalf("rpcversion %d (server knows %d), pq %+v", info.GetRpcversion(), common.KnownRPCVersion, pq)
 	}
 	if s := pq.GetSchemes(); len(s) != 1 || s[0] != 1 || pq.GetFalconActive() || pq.GetFalconHeight() != -1 || pq.GetFeeRateZatPerKB() != 100 {
