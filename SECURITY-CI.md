@@ -76,14 +76,21 @@ Then GO-2026-6859 (net/http: an HTTP/1 server using `MaxBytesReader` or `MaxByte
 panic on a header-map race, fixed in Go 1.26.11) was reported against Go 1.26.10. govulncheck
 flags it because the server links net/http; the trigger is not reachable here (nothing in the
 tree, vendor included, calls `MaxBytesReader` or `MaxBytesHandler`, and the gRPC listener is
-HTTP/2), but the alert is fixed rather than accepted. The toolchain is now Go 1.26.11, released
+HTTP/2), but the alert is fixed rather than accepted. The toolchain moved to Go 1.26.11, released
 2026-11-02, inside the two-week version rule.
 
-`osv-scanner.toml` accepts one advisory, GO-2026-5932 (until 2027-01-21). It is the
-"unmaintained" advisory on `golang.org/x/crypto/openpgp` and has no fixed version. Nothing here
-imports openpgp: only `ripemd160` and `sha3` are vendored. govulncheck reports it as not called.
+Then five reachable standard-library findings were reported against Go 1.26.11 (GO-2026-7037,
+GO-2026-7039 in mime/multipart, GO-2026-7049, GO-2026-7051 and GO-2026-7052 in net/http), all fixed
+in Go 1.26.12. The toolchain is now Go 1.26.12, released 2026-12-04: a security point release of the
+pinned toolchain, taken under the same exception as Go 1.26.10. The image builder is
+`golang:1.26.12-alpine3.24`, because no `alpine3.23` variant of 1.26.12 is published (the builder's
+Alpine only compiles; the runtime stage is unchanged).
 
-The security jobs run on go.mod's toolchain (Go 1.26.11; govulncheck v1.8.0 needs Go 1.26), so govulncheck
+`osv-scanner.toml` accepts no advisory. It accepted GO-2026-5932 (the "unmaintained" advisory on
+`golang.org/x/crypto/openpgp`, no fixed version) until x/crypto 0.60.0, which no longer contains
+openpgp, came in with x/net 0.64.0 (GO-2026-7051, GO-2026-7052).
+
+The security jobs run on go.mod's toolchain (Go 1.26.12; govulncheck v1.8.0 needs Go 1.26), so govulncheck
 judges the standard library the server is built with.
 
 ## Repository settings (owner)

@@ -21,7 +21,7 @@ name: secops
 on:
   pull_request:
   push:
-    branches: [upgrade/vault, upgrade/yugen]
+    branches: [upgrade/vault, upgrade/yugen, upgrade/pqready]
   schedule:
     - cron: '43 3 * * *'
   workflow_dispatch:
@@ -33,7 +33,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  GO_VERSION: '1.26.11'   # the repository's toolchain (go.mod toolchain go1.26.11); govulncheck v1.8.0 needs Go 1.26
+  GO_VERSION: '1.26.12'   # the repository's toolchain (go.mod toolchain go1.26.12); govulncheck v1.8.0 needs Go 1.26
   GOTOOLCHAIN: local
   GITLEAKS_VERSION: '8.30.1'
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
@@ -183,6 +183,29 @@ jobs:
         env:
           GOFLAGS: -mod=vendor
         run: '"$RUNNER_TEMP/bin/govulncheck" -format sarif ./... > govulncheck.sarif || true'
+      # govulncheck (v1.8.0 to v1.11.0) can write one call stack twice in a result, which upload-sarif rejects
+      # ("stacks contains duplicate item"); drop byte-identical stacks only. The gate below reads its own JSON run.
+      - name: govulncheck (SARIF, drop duplicate stacks)
+        run: |
+          [ -s govulncheck.sarif ] || exit 0
+          python3 - govulncheck.sarif <<'EOF'
+          import json, sys
+          path = sys.argv[1]
+          with open(path) as f:
+              sarif = json.load(f)
+          for run in sarif.get("runs", []):
+              for result in run.get("results", []):
+                  if "stacks" in result:
+                      seen, kept = set(), []
+                      for stack in result["stacks"]:
+                          key = json.dumps(stack, sort_keys=True)
+                          if key not in seen:
+                              seen.add(key)
+                              kept.append(stack)
+                      result["stacks"] = kept
+          with open(path, "w") as f:
+              json.dump(sarif, f, indent=2)
+          EOF
       - uses: github/codeql-action/upload-sarif@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         with:
