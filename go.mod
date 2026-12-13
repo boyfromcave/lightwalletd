@@ -2,7 +2,7 @@ module github.com/zcash/lightwalletd
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/btcsuite/btcd v0.26.2
