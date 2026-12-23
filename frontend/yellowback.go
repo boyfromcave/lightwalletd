@@ -471,7 +471,8 @@ func (y *YellowbackStreamer) ListAttestors(in *walletrpc.HeightFilter, stream wa
 
 // GetAddressTokens proxies yed_listtokens <addresses> [minHeight] as a stream: the authoritative
 // YED UTXO set of the client's addresses (plan section 4.4, D-L-7). Addresses may be the YED or
-// the transparent form; the node maps both to one script.
+// the transparent form; the node maps both to one script. A Bonsai or multisig address cannot hold
+// YED and is refused here.
 func (y *YellowbackStreamer) GetAddressTokens(in *walletrpc.YedAddressList, stream walletrpc.YellowbackStreamer_GetAddressTokensServer) error {
 	if err := y.limited(stream.Context(), yedCostHeavy); err != nil {
 		return err
@@ -482,6 +483,9 @@ func (y *YellowbackStreamer) GetAddressTokens(in *walletrpc.YedAddressList, stre
 	for _, a := range in.Addresses {
 		if a == "" || len(a) > maxAddressLen {
 			return badArg("addresses must be non-empty strings of at most %d characters", maxAddressLen)
+		}
+		if holdsNoYed(a) {
+			return badArg("invalid-address: %s is a Bonsai or multisig address, which cannot hold YED", a)
 		}
 	}
 	list, err := json.Marshal(in.Addresses)

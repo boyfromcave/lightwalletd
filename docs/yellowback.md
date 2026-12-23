@@ -32,7 +32,7 @@ by the workspace's `make spec`), so results unmarshal straight into the generate
 
 **Switch:** `--yellowback` (cobra/viper, so also `YELLOWBACK=1` or the config file). At startup,
 after `GetLightdInfo`, the server calls `yed_getinfo`; it registers the service only when the node
-speaks `rpcversion` 9, 10 or 11 (`common.RPCVersionAccepted`; the history of the versions is below). ("Method not found" means a node without the yed_* commands: the node
+speaks `rpcversion` 9 to 15 (`common.RPCVersionAccepted`; the history of the versions is below). ("Method not found" means a node without the yed_* commands: the node
 registers them exactly where the vault upgrade and a YED attestor set are configured; no node flag
 turns them on.) Off,
 or on a stock node, the binary is the baseline in every observable way. With the flag on, the
@@ -193,6 +193,17 @@ instead of skipping it (audit 06/L-1); ycash6's vault contract is compared too, 
 the proto carries neither (a light wallet takes the versions from its network parameters). The server speaks exactly
 9 (8 is refused: every post-quantum address an 8 node prints or takes is in the form this server refuses). No proto
 change. The nodes that speak 9 are ycash-dd and ycash6 (6.22.x) from the D-9 change on.
+
+**rpcversion 15 (beta7, the workspace's `docs/plans/yellowback-quantum-spec.md` §4.1a and
+`docs/plans/yellowback-pq-multisig-spec.md` §3.7).** Two more plain-YEC address forms, 53 characters like the others:
+Bonsai, signature scheme 3 (`sqb…` `0x4DDC8C`, `tqb…` `0x4F64A1`, `rqb…` `0x4C5477`), and Falcon multisig, whose 32
+bytes are a policy hash (`sqk…` `0x4DDD99`, `tqk…` `0x4F65AE`, `rqk…` `0x4C5584`). The taddr RPCs take both. Neither can
+hold YED: `ybb…`/`ybk…` and their test forms do not decode, and `GetAddressTokens` refuses the plain forms. The server
+checks the form of an address only. Whether the network has it (a Bonsai height, the right network, a node of beta7 or
+later) is the node's knowledge: the node answers "Invalid address" when it does not, the call fails with `InvalidArgument`
+(any other error of the node passes unchanged), and a mixed list fails as a whole, so a wallet never reads 0 for an address nobody looked up. Accepted range: 9 to 15. No
+proto change; compact blocks and the parser are unchanged. Unit tests: `TestBeta7AddressVectors`,
+`TestBeta7TaddrMethods`, `TestSharedSpendParses`.
 
 **rpcversion 11 (beta4, the workspace's `docs/plans/beta4/rpc-contract-delta.md` §4.14, decisions D-8, D-10).**
 Tag v2: a miner's payout key may be post-quantum. `yed_gettag` and `yed_getprice.tag` gain `payoutScheme` (`p2pkh`,

@@ -69,7 +69,11 @@ const ServerVersion = "0.2-yec-lightwalletd"
 // in getblockchaininfo.upgrades) and its coinbase rule (getblocktemplate.pqcoinbase,
 // getcoinbasetemplatefor.pqcoinbase); no yed_*, vault_* or set_* shape change. GetChainInfo passes
 // every upgrade the node lists and consensus.nextblock through, so 14 is additive here too.
-const KnownRPCVersion = 14
+// 15 is beta7: getblockchaininfo.pqfeatures, and Bonsai and Falcon multisig addresses in the address
+// index RPCs and in scriptPubKey.addresses (frontend/yellowback_addr.go). No yed_*, vault_* or set_*
+// shape change, and compact blocks and the transaction parser are untouched: the later inputs of a
+// shared signature have an empty scriptSig, which parses like any other. 14 stays accepted.
+const KnownRPCVersion = 15
 
 // MinRPCVersion is the oldest contract this server still serves (9: an 8 node prints pre-D-9
 // post-quantum addresses this server refuses).

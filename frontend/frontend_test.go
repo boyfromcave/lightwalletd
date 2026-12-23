@@ -388,13 +388,21 @@ func TestRequestHeightBounds(t *testing.T) {
 }
 
 // TestGetTaddressTxidsClampsToTip: a range that runs past the cache's tip asks the node only up
-// to the tip, and a range wholly past it asks nothing.
+// to the tip; a range wholly past it is asked too, its refusal is passed on, and a transaction the
+// node returns from its own tip, below the range, is not sent.
 func TestGetTaddressTxidsClampsToTip(t *testing.T) {
 	var asked []string
+	refuse, txids := false, "[]"
 	previous := common.RawRequest
 	common.RawRequest = func(method string, params []json.RawMessage) (json.RawMessage, error) {
 		asked = append(asked, method+" "+string(params[0]))
-		return json.RawMessage("[]"), nil
+		if refuse {
+			return nil, errors.New("-5: Invalid address")
+		}
+		if method == "getrawtransaction" {
+			return json.RawMessage(`{"hex":"00","height":380640}`), nil
+		}
+		return json.RawMessage(txids), nil
 	}
 	defer func() { common.RawRequest = previous }()
 	_, cache := testsetup()
@@ -416,8 +424,14 @@ func TestGetTaddressTxidsClampsToTip(t *testing.T) {
 		t.Fatalf("node asked %v, want getaddresstxids up to the tip 380640", asked)
 	}
 	f.Range = &walletrpc.BlockRange{Start: &walletrpc.BlockID{Height: 380641}, End: &walletrpc.BlockID{Height: 380700}}
-	if err := lwd.GetTaddressTxids(f, &testgettx{}); err != nil || len(asked) != 1 {
-		t.Fatalf("a range past the tip: %v, node asked %v", err, asked)
+	txids = `["` + strings.Repeat("ab", 32) + `"]`
+	sent := &txidsStream{}
+	if err := lwd.GetTaddressTxids(f, sent); err != nil || len(sent.rows) != 0 || len(asked) != 3 || !strings.Contains(asked[1], `"start":380641,"end":380700`) {
+		t.Fatalf("a range past the tip: %v, sent %d, node asked %v", err, len(sent.rows), asked)
+	}
+	refuse = true
+	if err := lwd.GetTaddressTxids(f, &testgettx{}); err == nil {
+		t.Fatal("a range past the tip hid the node's refusal of the address")
 	}
 }
 

@@ -23,6 +23,8 @@ import (
 	"github.com/zcash/lightwalletd/common"
 	"github.com/zcash/lightwalletd/parser"
 	"github.com/zcash/lightwalletd/walletrpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // maxRequestHeight bounds every block height a request carries. The node keeps heights as a
@@ -76,7 +78,10 @@ func taddrOf(addr string) (string, error) {
 }
 
 // Test to make sure Address is a single s address, or a well-formed plain-YEC post-quantum
-// address (sq…/tq…/rq…, D-Q-20: a TX_PQPKH output, which the node's address index covers).
+// address (sq…/tq…/rq…, D-Q-20: a TX_PQPKH output, which the node's address index covers; from beta7
+// also Bonsai and Falcon multisig, sqb…/sqk… and the test networks' forms). Passing says only that the
+// address is well formed. The node refuses one its network or its version does not have, and the caller
+// gets that error, never an empty answer.
 func checkTaddress(taddr string) error {
 	if isPlainPQAddress(taddr) {
 		return nil
@@ -86,6 +91,16 @@ func checkTaddress(taddr string) error {
 		return errors.New("Invalid address")
 	}
 	return nil
+}
+
+// addressRefusal gives the node's "Invalid address" (the well-formed address of a form or network it does
+// not have) the code InvalidArgument, by which a wallet tells "this server does not serve the address"
+// from a failure. Every other error of the node, -5 with another text among them, stays as it is.
+func addressRefusal(rpcErr error) error {
+	if rpcErr.Error() == "-5: Invalid address" { // btcjson.RPCError.Error()'s form
+		return status.Error(codes.InvalidArgument, "Invalid address: the node does not know it")
+	}
+	return rpcErr
 }
 
 // GetLatestBlock returns the height of the best chain, according to zcashd.
@@ -124,20 +139,22 @@ func (s *lwdStreamer) GetTaddressTxids(addressBlockFilter *walletrpc.Transparent
 	// Bound the range the way GetBlockRange is bounded, by the chain: start <= end, both heights
 	// the node can hold, and end no further than the cache's tip (the node has no transactions past
 	// it, so the clamp changes no result). The node's work is then one address-index scan of at
-	// most tip+1 heights plus one getrawtransaction per txid it returns.
+	// most tip+1 heights plus one getrawtransaction per txid it returns. A range wholly past the tip
+	// is asked as it is: "no transactions" is the node's answer to give, and the node also refuses an
+	// address it does not know. It reads such a start as its own tip, so what it returns from below
+	// the range is dropped.
 	r := addressBlockFilter.Range
 	if r.End.Height < r.Start.Height || r.End.Height-r.Start.Height > maxRequestHeight || r.End.Height > maxRequestHeight {
 		return errors.New("Invalid block range: start must not exceed end, and heights must be at most 2147483647")
 	}
 	start, end := r.Start.Height, r.End.Height
+	pastTip := false
 	if s.cache != nil {
 		if tip := s.cache.GetLatestHeight(); tip >= 0 && end > uint64(tip) {
-			end = uint64(tip)
+			if pastTip = start > uint64(tip); !pastTip {
+				end = uint64(tip)
+			}
 		}
-	}
-	if start > end {
-		// The whole range is past the tip: nothing to report.
-		return nil
 	}
 	params := make([]json.RawMessage, 1)
 	request := &common.ZcashdRpcRequestGetaddresstxids{
@@ -154,7 +171,7 @@ func (s *lwdStreamer) GetTaddressTxids(addressBlockFilter *walletrpc.Transparent
 
 	// For some reason, the error responses are not JSON
 	if rpcErr != nil {
-		return rpcErr
+		return addressRefusal(rpcErr)
 	}
 
 	var txids []string
@@ -178,6 +195,9 @@ func (s *lwdStreamer) GetTaddressTxids(addressBlockFilter *walletrpc.Transparent
 		tx, err := s.GetTransaction(timeout, &walletrpc.TxFilter{Hash: parser.Reverse(txid)})
 		if err != nil {
 			return err
+		}
+		if pastTip && tx.Height < start {
+			continue
 		}
 		if err = resp.Send(tx); err != nil {
 			return err
@@ -436,7 +456,7 @@ func getTaddressBalanceZcashdRpc(addressList []string) (*walletrpc.Balance, erro
 
 	result, rpcErr := common.RawRequest("getaddressbalance", params)
 	if rpcErr != nil {
-		return &walletrpc.Balance{}, rpcErr
+		return &walletrpc.Balance{}, addressRefusal(rpcErr)
 	}
 	var balanceReply common.ZcashdRpcReplyGetaddressbalance
 	err = json.Unmarshal(result, &balanceReply)
@@ -621,7 +641,7 @@ func getAddressUtxos(arg *walletrpc.GetAddressUtxosArg, f func(*walletrpc.GetAdd
 	params[0] = param
 	result, rpcErr := common.RawRequest("getaddressutxos", params)
 	if rpcErr != nil {
-		return rpcErr
+		return addressRefusal(rpcErr)
 	}
 	var utxosReply []common.ZcashdRpcReplyGetaddressutxos
 	err = json.Unmarshal(result, &utxosReply)

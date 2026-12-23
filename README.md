@@ -36,7 +36,11 @@ dollar backed by YEC in vaults (`1 YED = $1`), as the first application.
   `yr…`; a post-quantum one names its scheme in the prefix (`ybf…` Falcon, `ybs…` SLH-DSA; `ytf…`/`yts…`,
   `yrf…`/`yrs…`). `GetAddressTokens` takes both, and so do the transparent-address calls: they also take
   plain-YEC post-quantum addresses (`sqf…`/`sqs…`, testnet `tqf…`/`tqs…`, regtest `rqf…`/`rqs…`) and
-  answer for a post-quantum YED address under its `sq…` form. The pre-D-9 post-quantum form (`sq4…`,
+  answer for a post-quantum YED address under its `sq…` form. From beta7 the transparent-address calls also
+  take Bonsai (`sqb…`, testnet `tqb…`, regtest `rqb…`) and Falcon multisig (`sqk…`/`tqk…`/`rqk…`) addresses,
+  which hold YEC only: `GetAddressTokens` refuses them, and a node that does not know such an address (an
+  older one, another network, a network without a Bonsai height) makes the call fail with
+  `InvalidArgument` "Invalid address". The pre-D-9 post-quantum form (`sq4…`,
   `yb5…`: two version bytes and a scheme byte) is refused.
 - **Fees:** the service publishes the node's fee parameters: the protocol fee in dollars of the
   debt, and the network fee in dollars per KB at the attested price, which is what a light wallet
@@ -47,7 +51,7 @@ dollar backed by YEC in vaults (`1 YED = $1`), as the first application.
   [ycash6](https://github.com/boyfromcave/ycash6) or the `upgrade/vault` branch of
   [ycash-dd](https://github.com/boyfromcave/ycash-dd), started with `-txindex -insightexplorer
   -experimentalfeatures` (*Running against ycashd*). For the Yellowback service the node must
-  speak Yellowback `rpcversion` **9** (beta2), **10** (beta3) or **11** (beta4) and serve `yed_*`, which it does
+  speak Yellowback `rpcversion` **9** (beta2) to **15** (beta7) and serve `yed_*`, which it does
   only where the vault upgrade is active and the network's YED attestor set is configured. Against
   any other node the service simply does not start, and the server serves the stock surface.
 - **Try it:** with a built ycash-dd checkout beside this one (or `YCASH_DD=<path>`),
@@ -116,10 +120,10 @@ If you restart the node on a different network, restart lightwalletd too.
 
 **Yellowback.** `--yellowback` (or `YELLOWBACK=1`, or `yellowback: true` in the config file).
 At startup the server asks the node for `yed_getinfo` and registers the service only when the node
-speaks Yellowback `rpcversion` 9, 10 or 11 (9: the scheme-visible post-quantum prefixes, D-9, ycash-dd and ycash6
+speaks Yellowback `rpcversion` 9 to 15 (9: the scheme-visible post-quantum prefixes, D-9, ycash-dd and ycash6
 6.22.x from that change on; 10: beta3, whose additions this server needs none of; 11: beta4, tag v2 with a
-post-quantum payout key, passed through as `payoutScheme`; an rpcversion 8 node is refused, and so is a 12 it does
-not know yet; a node without the `yed_*` commands answers "Method not
+post-quantum payout key, passed through as `payoutScheme`; 12 and 13: Yugen; 14: PQREADY; 15: beta7, the
+Bonsai and multisig addresses; an rpcversion 8 node is refused, and so is a 16 it does not know yet; a node without the `yed_*` commands answers "Method not
 found": no service, no error); the log says `Yellowback service started (node rpcversion 11, network …)` or
 why not. Two operator flags
 belong to it: `--yellowback-max-inflight N` (node calls in flight at once, default 16) and

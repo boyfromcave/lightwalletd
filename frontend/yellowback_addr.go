@@ -22,6 +22,14 @@
 // ytf…/yts…, yrf…/yrs… (f FN-DSA-512, s SLH-DSA-SHA2-128s). The pre-D-9 form (2-byte version ||
 // scheme byte) is neither produced nor accepted. The ECC YED address is unchanged (D-Q-21: mainnet
 // yb…, P2PKH 0x1FDD; testnet yt… and regtest yr…).
+//
+// rpcversion 15 (beta7): two more plain-YEC forms, both 53 characters and both decoded here: Bonsai,
+// signature scheme 3 (sqb…/tqb…/rqb…, quantum spec section 4.1a), and Falcon multisig, whose 32 bytes
+// are a policy hash and not a key hash (sqk…/tqk…/rqk…, yellowback-pq-multisig-spec.md section 3.7).
+// Neither can hold YED: ybb…/ytb…/yrb… and ybk…/ytk…/yrk… are no address, and GetAddressTokens
+// refuses the plain forms too. The decoder cannot know whether the network has a Bonsai height, or
+// which network it is on: the node decides, and answers "Invalid address" for an address it does not
+// know (a node before beta7 for all of them). That error is passed on; no answer is made up here.
 package frontend
 
 import (
@@ -40,13 +48,17 @@ var yedVersionMap = map[[2]byte][2]byte{
 
 // pqVersion is what one post-quantum address version names (quantum spec section 4.1, D-9): the
 // network, whether it is the YED holder form or the plain-YEC form, and the signature scheme
-// (1 SLH-DSA-SHA2-128s, 2 FN-DSA-512). Since D-9 the scheme is part of the 3-byte version, so the
+// (1 SLH-DSA-SHA2-128s, 2 FN-DSA-512, 3 Bonsai; pqMultisig for a multisig policy). Since D-9 the scheme is part of the 3-byte version, so the
 // prefix shows it: Base58Check(version(3) || keyHash(32)), 53 characters.
 type pqVersion struct {
 	network string // "main", "test", "regtest"
 	yed     bool   // the YED holder form (yb…/yt…/yr…) rather than plain YEC (sq…/tq…/rq…)
 	scheme  byte
 }
+
+// pqMultisig stands in pqVersion.scheme for a Falcon multisig address, which names a policy and not
+// one key of a scheme. It is not a scheme byte: 0 is none.
+const pqMultisig = 0
 
 // pqVersions: every post-quantum address version, the one table both directions read (the node's
 // key_io PlainPQAddressVersions and yellowback Params::pqAddressVersions, ycash6/ycash-dd
@@ -65,6 +77,14 @@ var pqVersions = map[[3]byte]pqVersion{
 	{0x57, 0x23, 0x30}: {"test", true, 1},     // yts…
 	{0x57, 0x14, 0x44}: {"regtest", true, 2},  // yrf…
 	{0x57, 0x15, 0xAA}: {"regtest", true, 1},  // yrs…
+
+	// beta7, plain YEC only
+	{0x4D, 0xDC, 0x8C}: {"main", false, 3},             // sqb… Bonsai
+	{0x4F, 0x64, 0xA1}: {"test", false, 3},             // tqb…
+	{0x4C, 0x54, 0x77}: {"regtest", false, 3},          // rqb…
+	{0x4D, 0xDD, 0x99}: {"main", false, pqMultisig},    // sqk… Falcon multisig
+	{0x4F, 0x65, 0xAE}: {"test", false, pqMultisig},    // tqk…
+	{0x4C, 0x55, 0x84}: {"regtest", false, pqMultisig}, // rqk…
 }
 
 // pqVersionOf is pqVersions read the other way: the 3-byte version of a (network, form, scheme).
@@ -124,7 +144,7 @@ func yedToTransparent(addr string) (string, bool) {
 // decodePQ returns what a well-formed 53-character post-quantum address whose first character is
 // first names (its version's entry and the 32-byte key hash), and ok: the length and first
 // character are checked before decoding (audit E-1, as in yedToTransparent: every 35-byte payload
-// under the twelve PQ versions encodes to exactly 53 characters), then the checksum and the
+// under the eighteen PQ versions encodes to exactly 53 characters), then the checksum and the
 // version, which must be one of pqVersions (it carries the scheme, D-9).
 func decodePQ(addr string, first byte) (pqVersion, []byte, bool) {
 	if len(addr) != yedPQAddressLen || addr[0] != first {
@@ -176,7 +196,7 @@ func yedPQToPlain(addr string) (string, bool) {
 }
 
 // isPlainPQAddress reports whether addr is a well-formed plain-YEC post-quantum address
-// (sqf…/sqs…, tqf…/tqs…, rqf…/rqs…, 53 characters, D-Q-20, D-9) of any network.
+// (sqf…/sqs…/sqb…/sqk…, tq… and rq… alike, 53 characters, D-Q-20, D-9, beta7) of any network.
 func isPlainPQAddress(addr string) bool {
 	if len(addr) != yedPQAddressLen {
 		return false
@@ -188,4 +208,14 @@ func isPlainPQAddress(addr string) bool {
 	}
 	k, _, ok := decodePQ(addr, addr[0])
 	return ok && !k.yed
+}
+
+// holdsNoYed reports whether addr is a well-formed address that can never hold YED: Bonsai or
+// multisig. A YED lookup of one is refused rather than answered with an empty list.
+func holdsNoYed(addr string) bool {
+	if !isPlainPQAddress(addr) {
+		return false
+	}
+	k, _, _ := decodePQ(addr, addr[0])
+	return k.scheme == 3 || k.scheme == pqMultisig
 }
