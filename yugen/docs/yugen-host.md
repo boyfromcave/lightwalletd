@@ -27,6 +27,8 @@ Snapshot rule: at each processed block h ≡ 0 (mod 16), h ≥ activation, the r
 snapshot h (`aroot_h`, `n_h`, `locs_h` per §17.5). Mailbox: 8 untokened entries per (epoch, bucket),
 then one token per upload.
 
+`counts` of `yh_getsyncroots` lists the boundaries above `since`.
+
 ## Logging (D-PIR-3 M-5)
 
 Default: `D/queries.log` gets one line per request holding the method name only. No parameters,
