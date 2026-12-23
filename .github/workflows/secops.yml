@@ -6,10 +6,9 @@ name: secops
 # Results go to the step summary and, as SARIF, to GitHub code scanning (category = tool name);
 # nothing here opens PRs or issues.
 #
-#   leg                 pull_request gate                              push / nightly / dispatch
+#   leg                 pull_request gate                              weekly / dispatch
 #   zizmor              any finding in any workflow                    the same (report + fail)
-#   gitleaks            a secret in the PR's own commits               full history (nightly, dispatch);
-#                                                                      the pushed commits (push)
+#   gitleaks            a secret in the PR's own commits               full history (weekly, dispatch)
 #   osv-scanner         a known vulnerability in go.mod's dependency   the same
 #                       set not accepted in osv-scanner.toml
 #   govulncheck         a reachable vulnerability the base branch      report only (all reachable ones)
@@ -17,13 +16,13 @@ name: secops
 #   gosec               a new HIGH-severity issue versus the base      report only
 #   semgrep-rule-tests  contrib/semgrep/rules' annotated test cases    the same
 #
-# Nightly at 03:43 UTC (semgrep.yml runs at 02:17).
+# Weekly, Tuesdays at 03:43 UTC.
 on:
+  # Compute (2026-12-23): every pull request, and once a week for newly published advisories (the days are
+  # spread over the repositories). No push run: the pull request was scanned.
   pull_request:
-  push:
-    branches: [upgrade/vault, upgrade/yugen, upgrade/pqready]
   schedule:
-    - cron: '43 3 * * *'
+    - cron: '43 3 * * 2'
   workflow_dispatch:
 
 permissions: {}
