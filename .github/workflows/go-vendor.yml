@@ -5,8 +5,11 @@ name: go-vendor
 # skip vendor/: this job shows that nothing in it was edited by hand.
 on:
   push:
-    branches: [ upgrade/vault, upgrade/yugen, upgrade/pqready, harden/yellowback, 'ci/**' ]
+    # The live line only (2026-12-23, compute); an earlier line runs by hand.
+    branches: [upgrade/pqready]
+    paths-ignore: &text ['*.md', 'docs/**/*.md']
   pull_request:
+    paths-ignore: *text
   workflow_dispatch:
 
 permissions: {}

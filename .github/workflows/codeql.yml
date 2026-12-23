@@ -5,15 +5,20 @@ name: codeql
 # only when CodeQL itself fails, never on alerts, so pre-existing alerts do not block PRs: code
 # scanning's own PR check shows the alerts a PR adds.
 #
-#   pull_request, push to upgrade/vault, weekly (Monday 04:29 UTC), workflow_dispatch.
+#   pull_request, push to upgrade/pqready, monthly (day 9, 04:29 UTC), workflow_dispatch.
 #   go       build-mode manual: the vendored tree, built as the Makefile/CI build it (CGO off).
 #   actions  build-mode none.
 on:
-  pull_request:
+  # Compute (2026-12-23): pull requests and merges that change more than text; once a month for new queries.
+  # The push run stays: GitHub compares a pull request with the analysis of its base branch and shows
+  # "Analysis not found" without one, so the live line needs a current analysis.
   push:
-    branches: [upgrade/vault, upgrade/yugen, upgrade/pqready]
+    branches: [upgrade/pqready]
+    paths-ignore: &text ['**/*.md']
+  pull_request:
+    paths-ignore: *text
   schedule:
-    - cron: '29 4 * * 1'
+    - cron: '29 4 9 * *'
   workflow_dispatch:
 
 permissions: {}

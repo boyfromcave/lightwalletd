@@ -1,19 +1,19 @@
 # Security CI
 
-lightwalletd-dd is an internet-facing gRPC server, so every PR, every push to `upgrade/vault` and a
-nightly run go through the checks below. Three workflows hold them: `semgrep.yml`, `codeql.yml` and
+lightwalletd-dd is an internet-facing gRPC server, so every PR, a merge into `upgrade/pqready` and a
+weekly run go through the checks below. Three workflows hold them: `semgrep.yml`, `codeql.yml` and
 `secops.yml`. Every tool runs at an exact version that is checked before it runs: a sha256 for
 release binaries, `--require-hashes` for PyPI and the Go checksum database for `go install`. Every
 action is pinned to a commit SHA. Results show up in each run's step summary and, as SARIF, under
 **Security → Code scanning**, filed by tool name. The only bot PRs these checks open are the Semgrep
 bucket PRs (at most four) and Dependabot's grouped security PRs (at most one per ecosystem).
 
-| Leg | Workflow / job | What fails a PR | Full scan (push, nightly) |
+| Leg | Workflow / job | What fails a PR | Full scan |
 |---|---|---|---|
 | Semgrep | `semgrep.yml` | a new **critical** finding (diff-aware against the base) | full scan, then `sync`: one rolling PR per bucket (critical/high/medium/low) with an SLA ledger |
-| CodeQL (`go`, `actions`, security-extended) | `codeql.yml` | nothing: alerts go to code scanning, whose PR check shows the new ones | weekly + push |
+| CodeQL (`go`, `actions`, security-extended) | `codeql.yml` | nothing: alerts go to code scanning, whose PR check shows the new ones | monthly + push |
 | zizmor (workflow security) | `secops.yml` / `zizmor` | any finding in any workflow or `dependabot.yml` | the same |
-| gitleaks | `secops.yml` / `gitleaks` | a secret in the PR's own commits | full history (nightly, dispatch); the pushed commits (push) |
+| gitleaks | `secops.yml` / `gitleaks` | a secret in the PR's own commits | full history (weekly, dispatch) |
 | OSV-Scanner | `secops.yml` / `osv-scanner` | a known vulnerability in the go.mod/go.sum dependency set that `osv-scanner.toml` does not accept | the same |
 | govulncheck | `secops.yml` / `govulncheck` | a **reachable** vulnerability (one the code calls) that the base branch does not have | report only: every reachable one, in the summary and code scanning |
 | gosec | `secops.yml` / `gosec` | a new HIGH-severity issue compared with the base | report only (SARIF) |
@@ -56,7 +56,7 @@ Test cases: `contrib/semgrep/testdata/lightwalletd.go`. Run them with
 - **Any code-scanning alert** (gosec, govulncheck, OSV-Scanner, CodeQL, ...): an entry in
   `contrib/secops/code-scanning-dismissals.json` (tool, rule, path glob, reason, comment).
   `.github/workflows/code-scanning.yml` dismisses the matching open alerts when that file changes on
-  `upgrade/vault`, every night and on demand. A real finding is fixed, never listed.
+  `upgrade/pqready`, every week and on demand. A real finding is fixed, never listed.
 - **zizmor**: fix the workflow. Use an inline `# zizmor: ignore[<audit>]` with a reason only when the
   pattern is intended.
 
