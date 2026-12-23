@@ -76,7 +76,10 @@ func taddrOf(addr string) (string, error) {
 }
 
 // Test to make sure Address is a single s address, or a well-formed plain-YEC post-quantum
-// address (sq…/tq…/rq…, D-Q-20: a TX_PQPKH output, which the node's address index covers).
+// address (sq…/tq…/rq…, D-Q-20: a TX_PQPKH output, which the node's address index covers; from beta7
+// also Bonsai and Falcon multisig, sqb…/sqk… and the test networks' forms). Passing says only that the
+// address is well formed. The node refuses one its network or its version does not have, and the caller
+// gets that error, never an empty answer.
 func checkTaddress(taddr string) error {
 	if isPlainPQAddress(taddr) {
 		return nil
