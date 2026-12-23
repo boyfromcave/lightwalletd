@@ -14,13 +14,13 @@
 #                         YED views). The scheduled run of that suite lives in the node lines'
 #                         nightlies (they clone this repository at a pinned commit); component repos
 #                         carry no schedule.
-#   kogany                (report-only; push to vaults/kogany-compat, or a dispatch with node_line
+#   kogany                (report-only; only a dispatch with node_line
 #                         kogany) scripts/kogany-leg.sh: this fork's server in front of a regtest
 #                         kogany node (the third node line, workspace kogany plan W9-c), compared
 #                         with the same server in front of the ycash6 sidecar that holds the
 #                         chain's wallet. koganyd is kogany's koganyd-bin artifact at KOGANY_REF
 #                         (the contract of the workspace's docs/plans/kogany/ci-design.md), else
-#                         built at that commit; ycashd is ycash6's node-bin of upgrade/vault.
+#                         built at that commit; ycashd is ycash6's node-bin of upgrade/pqready.
 #
 # Supply chain (audit E-6): actions are pinned by commit SHA (the tag is the comment), the Go
 # toolchain is an exact version (go.mod's `go 1.26.0` is the language floor and `toolchain go1.26.12`
@@ -35,7 +35,7 @@ name: yellowback-tests
 # upgrade/quantum-vaults (rpcversion 7), and the ci/q* and q/* branches that carry its changes, map to
 # the node's branch of the same name (the node lines are pushed before this repository).
 # vaults/kogany-compat is the kogany work's integration branch (workspace kogany plan section 4.2 rule
-# 0): its pushes run the push tier and the kogany leg.
+# 0): its pushes run the push tier.
 on:
   push:
     branches: [ harden/yellowback, upgrade/vault, upgrade/yugen, upgrade/pqready, upgrade/vault-in-term, upgrade/quantum-vaults, main, feature/yellowback-price-attest, 'ci/**', vaults/kogany-compat ]
@@ -453,14 +453,14 @@ jobs:
     # repositories' code.
     name: kogany (report-only)
     # Cache poisoning (code scanning): a downloaded artifact runs here, so only the repository owner starts it.
-    if: ((github.event_name == 'push' && github.ref_name == 'vaults/kogany-compat') || (github.event_name == 'workflow_dispatch' && inputs.node_line == 'kogany')) && github.actor == github.repository_owner
+    if: github.event_name == 'workflow_dispatch' && inputs.node_line == 'kogany' && github.actor == github.repository_owner
     continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      # kogany upgrade/vault at the beta4 P1 merge (09a4c1408, #49: tag v2, rpcversion 11)
-      KOGANY_REF: 09a4c14084411c92af275994fc3b2e61d0f57118
-      YCASH6_BRANCH: upgrade/vault
+      # kogany upgrade/pqready at a3fae43dd (rpcversion 14; its kogany-bin push run holds koganyd-bin)
+      KOGANY_REF: a3fae43dd4b1c3b35f97a2ea5e02699133808b44
+      YCASH6_BRANCH: upgrade/pqready
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -493,7 +493,7 @@ jobs:
         with:
           repository: boyfromcave/kogany
           # The literal of KOGANY_REF (bump both): a fixed commit, checked in "koganyd runs here".
-          ref: 09a4c14084411c92af275994fc3b2e61d0f57118
+          ref: a3fae43dd4b1c3b35f97a2ea5e02699133808b44
           path: kogany
           persist-credentials: false
           sparse-checkout: ${{ steps.koganyd.outputs.got == 'true' && '.github/actions/setup-zakura-build' || '' }}
@@ -538,7 +538,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: ${{ env.NODE_REPO_YCASH6 }}
-          ref: upgrade/vault # the literal of YCASH6_BRANCH
+          ref: upgrade/pqready # the literal of YCASH6_BRANCH
           path: ycash6
           persist-credentials: false
           sparse-checkout: zcutil
