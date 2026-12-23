@@ -21,6 +21,7 @@ on:
   # Compute (2026-12-23): every pull request, and once a week for newly published advisories (the days are
   # spread over the repositories). No push run: the pull request was scanned.
   pull_request:
+    paths-ignore: ['contrib/semgrep/findings/**']  # Semgrep's ledger alone (contrib/semgrep/README.md)
   schedule:
     - cron: '43 3 * * 2'
   workflow_dispatch:
