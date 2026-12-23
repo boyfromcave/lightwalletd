@@ -29,18 +29,12 @@
 # records) rather than whatever protobuf-compiler Ubuntu ships that day.
 name: yellowback-tests
 
-# The branch list lives once, here: pull_request is unfiltered (every PR runs), push runs on the
-# hardening and upgrade lines, the branch of record (AGENTS.md) and the ci/* branches that carry
-# CI changes before they merge. lightwalletd-legacy (the pristine baseline) is never pushed to.
-# upgrade/quantum-vaults (rpcversion 7), and the ci/q* and q/* branches that carry its changes, map to
-# the node's branch of the same name (the node lines are pushed before this repository).
-# vaults/kogany-compat is the kogany work's integration branch (workspace kogany plan section 4.2 rule
-# 0): its pushes run the push tier.
+# Every pull request and every push to the live line runs, except for text and Semgrep's ledger alone.
 on:
   push:
     # The live line only (2026-12-23, compute); an earlier line runs by hand.
     branches: [upgrade/pqready]
-    paths-ignore: &text ['*.md', 'docs/**/*.md']
+    paths-ignore: &text ['*.md', 'docs/**/*.md', 'contrib/semgrep/findings/**']
   pull_request:
     paths-ignore: *text
   workflow_dispatch:

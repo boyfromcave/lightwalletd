@@ -7,7 +7,7 @@ on:
   push:
     # The live line only (2026-12-23, compute); an earlier line runs by hand.
     branches: [upgrade/pqready]
-    paths-ignore: &text ['*.md', 'docs/**/*.md']
+    paths-ignore: &text ['*.md', 'docs/**/*.md', 'contrib/semgrep/findings/**']
   pull_request:
     paths-ignore: *text
   workflow_dispatch:

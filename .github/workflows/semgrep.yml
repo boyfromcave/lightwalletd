@@ -24,7 +24,7 @@ on:
   # The rules are pinned, so unchanged code gives the same findings: no schedule. Text alone is not scanned.
   push:
     branches: [upgrade/pqready]
-    paths-ignore: &text ['**/*.md']
+    paths-ignore: &text ['**/*.md', 'contrib/semgrep/findings/**']
   pull_request:
     paths-ignore: *text
   workflow_dispatch:
