@@ -200,8 +200,8 @@ Bonsai, signature scheme 3 (`sqb…` `0x4DDC8C`, `tqb…` `0x4F64A1`, `rqb…` `
 bytes are a policy hash (`sqk…` `0x4DDD99`, `tqk…` `0x4F65AE`, `rqk…` `0x4C5584`). The taddr RPCs take both. Neither can
 hold YED: `ybb…`/`ybk…` and their test forms do not decode, and `GetAddressTokens` refuses the plain forms. The server
 checks the form of an address only. Whether the network has it (a Bonsai height, the right network, a node of beta7 or
-later) is the node's knowledge: the node answers "Invalid address" when it does not, the call fails with that error, and
-a mixed list fails as a whole, so a wallet never reads 0 for an address nobody looked up. Accepted range: 9 to 15. No
+later) is the node's knowledge: the node answers "Invalid address" when it does not, the call fails with `InvalidArgument`
+(any other error of the node passes unchanged), and a mixed list fails as a whole, so a wallet never reads 0 for an address nobody looked up. Accepted range: 9 to 15. No
 proto change; compact blocks and the parser are unchanged. Unit tests: `TestBeta7AddressVectors`,
 `TestBeta7TaddrMethods`, `TestSharedSpendParses`.
 

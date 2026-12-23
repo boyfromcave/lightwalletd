@@ -14,8 +14,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/btcsuite/btcd/btcjson"
 	"github.com/zcash/lightwalletd/common"
 	"github.com/zcash/lightwalletd/walletrpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // beta7VectorsSHA256 is the sha256 of testdata/yellowback/beta7_address_vectors.json, the address
@@ -105,10 +108,11 @@ func TestBeta7TaddrMethods(t *testing.T) {
 	previous := common.RawRequest
 	defer func() { common.RawRequest = previous }()
 	knows, calls := true, 0
+	var nodeErr error
 	common.RawRequest = func(method string, params []json.RawMessage) (json.RawMessage, error) {
 		calls++
 		if !knows {
-			return nil, errors.New("-5: Invalid address")
+			return nil, nodeErr
 		}
 		switch method {
 		case "getaddressbalance":
@@ -163,8 +167,21 @@ func TestBeta7TaddrMethods(t *testing.T) {
 				t.Errorf("%s(%s): %v", name, v.Address, err)
 			}
 			knows = false
-			if err := call(); err == nil || !strings.Contains(err.Error(), "Invalid address") {
-				t.Errorf("%s(%s) on a node that does not know it: %v, want the node's refusal", name, v.Address, err)
+			nodeErr = &btcjson.RPCError{Code: -5, Message: "Invalid address"} // as rpcclient returns it
+			if err := call(); status.Code(err) != codes.InvalidArgument || !strings.Contains(err.Error(), "Invalid address") {
+				t.Errorf("%s(%s) on a node that does not know it: %v, want InvalidArgument", name, v.Address, err)
+			}
+			// Any other error is a failure, not a refusal of the address: it passes unchanged.
+			for _, nodeErr = range []error{
+				&btcjson.RPCError{Code: -5, Message: "No information available for address"},
+				&btcjson.RPCError{Code: -5, Message: "Start or end is outside chain range"},
+				&btcjson.RPCError{Code: -28, Message: "Loading block index..."},
+				&btcjson.RPCError{Code: -8, Message: "Invalid address"},
+				errors.New("dial tcp: connection refused"),
+			} {
+				if err := call(); err != nodeErr {
+					t.Errorf("%s(%s): %v, want the node's error %v unchanged", name, v.Address, err, nodeErr)
+				}
 			}
 		}
 	}

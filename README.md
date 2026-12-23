@@ -39,7 +39,8 @@ dollar backed by YEC in vaults (`1 YED = $1`), as the first application.
   answer for a post-quantum YED address under its `sq…` form. From beta7 the transparent-address calls also
   take Bonsai (`sqb…`, testnet `tqb…`, regtest `rqb…`) and Falcon multisig (`sqk…`/`tqk…`/`rqk…`) addresses,
   which hold YEC only: `GetAddressTokens` refuses them, and a node that does not know such an address (an
-  older one, another network, a network without a Bonsai height) makes the call fail with "Invalid address". The pre-D-9 post-quantum form (`sq4…`,
+  older one, another network, a network without a Bonsai height) makes the call fail with
+  `InvalidArgument` "Invalid address". The pre-D-9 post-quantum form (`sq4…`,
   `yb5…`: two version bytes and a scheme byte) is refused.
 - **Fees:** the service publishes the node's fee parameters: the protocol fee in dollars of the
   debt, and the network fee in dollars per KB at the attested price, which is what a light wallet

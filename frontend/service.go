@@ -23,6 +23,8 @@ import (
 	"github.com/zcash/lightwalletd/common"
 	"github.com/zcash/lightwalletd/parser"
 	"github.com/zcash/lightwalletd/walletrpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // maxRequestHeight bounds every block height a request carries. The node keeps heights as a
@@ -89,6 +91,16 @@ func checkTaddress(taddr string) error {
 		return errors.New("Invalid address")
 	}
 	return nil
+}
+
+// addressRefusal gives the node's "Invalid address" (the well-formed address of a form or network it does
+// not have) the code InvalidArgument, by which a wallet tells "this server does not serve the address"
+// from a failure. Every other error of the node, -5 with another text among them, stays as it is.
+func addressRefusal(rpcErr error) error {
+	if rpcErr.Error() == "-5: Invalid address" { // btcjson.RPCError.Error()'s form
+		return status.Error(codes.InvalidArgument, "Invalid address: the node does not know it")
+	}
+	return rpcErr
 }
 
 // GetLatestBlock returns the height of the best chain, according to zcashd.
@@ -159,7 +171,7 @@ func (s *lwdStreamer) GetTaddressTxids(addressBlockFilter *walletrpc.Transparent
 
 	// For some reason, the error responses are not JSON
 	if rpcErr != nil {
-		return rpcErr
+		return addressRefusal(rpcErr)
 	}
 
 	var txids []string
@@ -444,7 +456,7 @@ func getTaddressBalanceZcashdRpc(addressList []string) (*walletrpc.Balance, erro
 
 	result, rpcErr := common.RawRequest("getaddressbalance", params)
 	if rpcErr != nil {
-		return &walletrpc.Balance{}, rpcErr
+		return &walletrpc.Balance{}, addressRefusal(rpcErr)
 	}
 	var balanceReply common.ZcashdRpcReplyGetaddressbalance
 	err = json.Unmarshal(result, &balanceReply)
@@ -629,7 +641,7 @@ func getAddressUtxos(arg *walletrpc.GetAddressUtxosArg, f func(*walletrpc.GetAdd
 	params[0] = param
 	result, rpcErr := common.RawRequest("getaddressutxos", params)
 	if rpcErr != nil {
-		return rpcErr
+		return addressRefusal(rpcErr)
 	}
 	var utxosReply []common.ZcashdRpcReplyGetaddressutxos
 	err = json.Unmarshal(result, &utxosReply)
