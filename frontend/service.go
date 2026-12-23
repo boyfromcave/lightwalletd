@@ -127,20 +127,22 @@ func (s *lwdStreamer) GetTaddressTxids(addressBlockFilter *walletrpc.Transparent
 	// Bound the range the way GetBlockRange is bounded, by the chain: start <= end, both heights
 	// the node can hold, and end no further than the cache's tip (the node has no transactions past
 	// it, so the clamp changes no result). The node's work is then one address-index scan of at
-	// most tip+1 heights plus one getrawtransaction per txid it returns.
+	// most tip+1 heights plus one getrawtransaction per txid it returns. A range wholly past the tip
+	// is asked as it is: "no transactions" is the node's answer to give, and the node also refuses an
+	// address it does not know. It reads such a start as its own tip, so what it returns from below
+	// the range is dropped.
 	r := addressBlockFilter.Range
 	if r.End.Height < r.Start.Height || r.End.Height-r.Start.Height > maxRequestHeight || r.End.Height > maxRequestHeight {
 		return errors.New("Invalid block range: start must not exceed end, and heights must be at most 2147483647")
 	}
 	start, end := r.Start.Height, r.End.Height
+	pastTip := false
 	if s.cache != nil {
 		if tip := s.cache.GetLatestHeight(); tip >= 0 && end > uint64(tip) {
-			end = uint64(tip)
+			if pastTip = start > uint64(tip); !pastTip {
+				end = uint64(tip)
+			}
 		}
-	}
-	if start > end {
-		// The whole range is past the tip: nothing to report.
-		return nil
 	}
 	params := make([]json.RawMessage, 1)
 	request := &common.ZcashdRpcRequestGetaddresstxids{
@@ -181,6 +183,9 @@ func (s *lwdStreamer) GetTaddressTxids(addressBlockFilter *walletrpc.Transparent
 		tx, err := s.GetTransaction(timeout, &walletrpc.TxFilter{Hash: parser.Reverse(txid)})
 		if err != nil {
 			return err
+		}
+		if pastTip && tx.Height < start {
+			continue
 		}
 		if err = resp.Send(tx); err != nil {
 			return err
