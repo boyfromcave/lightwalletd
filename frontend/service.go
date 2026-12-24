@@ -23,7 +23,9 @@ import (
 	"github.com/zcash/lightwalletd/common"
 	"github.com/zcash/lightwalletd/parser"
 	"github.com/zcash/lightwalletd/walletrpc"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -115,6 +117,31 @@ func (s *lwdStreamer) GetLatestBlock(ctx context.Context, placeholder *walletrpc
 	return &walletrpc.BlockID{Height: uint64(latestBlock)}, nil
 }
 
+// heightKey is a trailer of the address answers: every block up to it is in the answer. yindex
+// (ycash-infra) sends the same one. A client that does not know it ignores it.
+const heightKey = "address-index-height"
+
+// tipHeight is the cache's tip, -1 without one. The blocks in the cache came from the node, so a
+// question asked after reading it is answered from at least this height.
+func (s *lwdStreamer) tipHeight() int {
+	if s.cache == nil {
+		return -1
+	}
+	return s.cache.GetLatestHeight()
+}
+
+// stateHeight puts tip, read before the node was asked, in the trailers of a successful answer.
+// It sends the headers if no message did: without them the trailers would travel in the HTTP
+// headers, where a browser page from another origin cannot read them.
+func stateHeight(ctx context.Context, tip int) {
+	if tip < 0 {
+		return
+	}
+	// An error only means that the headers are out already.
+	_ = grpc.SetTrailer(ctx, metadata.Pairs(heightKey, strconv.Itoa(tip)))
+	_ = grpc.SendHeader(ctx, nil)
+}
+
 // GetTaddressTxids is a streaming RPC that returns transaction IDs that have
 // the given transparent address (taddr) as either an input or output.
 func (s *lwdStreamer) GetTaddressTxids(addressBlockFilter *walletrpc.TransparentAddressBlockFilter, resp walletrpc.CompactTxStreamer_GetTaddressTxidsServer) error {
@@ -149,11 +176,10 @@ func (s *lwdStreamer) GetTaddressTxids(addressBlockFilter *walletrpc.Transparent
 	}
 	start, end := r.Start.Height, r.End.Height
 	pastTip := false
-	if s.cache != nil {
-		if tip := s.cache.GetLatestHeight(); tip >= 0 && end > uint64(tip) {
-			if pastTip = start > uint64(tip); !pastTip {
-				end = uint64(tip)
-			}
+	tip := s.tipHeight()
+	if tip >= 0 && end > uint64(tip) {
+		if pastTip = start > uint64(tip); !pastTip {
+			end = uint64(tip)
 		}
 	}
 	params := make([]json.RawMessage, 1)
@@ -203,6 +229,7 @@ func (s *lwdStreamer) GetTaddressTxids(addressBlockFilter *walletrpc.Transparent
 			return err
 		}
 	}
+	stateHeight(resp.Context(), tip)
 	return nil
 }
 
@@ -688,6 +715,7 @@ func getAddressUtxos(arg *walletrpc.GetAddressUtxosArg, f func(*walletrpc.GetAdd
 }
 
 func (s *lwdStreamer) GetAddressUtxos(ctx context.Context, arg *walletrpc.GetAddressUtxosArg) (*walletrpc.GetAddressUtxosReplyList, error) {
+	tip := s.tipHeight()
 	addressUtxos := make([]*walletrpc.GetAddressUtxosReply, 0)
 	err := getAddressUtxos(arg, func(utxo *walletrpc.GetAddressUtxosReply) error {
 		addressUtxos = append(addressUtxos, utxo)
@@ -696,16 +724,19 @@ func (s *lwdStreamer) GetAddressUtxos(ctx context.Context, arg *walletrpc.GetAdd
 	if err != nil {
 		return &walletrpc.GetAddressUtxosReplyList{}, err
 	}
+	stateHeight(ctx, tip)
 	return &walletrpc.GetAddressUtxosReplyList{AddressUtxos: addressUtxos}, nil
 }
 
 func (s *lwdStreamer) GetAddressUtxosStream(arg *walletrpc.GetAddressUtxosArg, resp walletrpc.CompactTxStreamer_GetAddressUtxosStreamServer) error {
+	tip := s.tipHeight()
 	err := getAddressUtxos(arg, func(utxo *walletrpc.GetAddressUtxosReply) error {
 		return resp.Send(utxo)
 	})
 	if err != nil {
 		return err
 	}
+	stateHeight(resp.Context(), tip)
 	return nil
 }
 

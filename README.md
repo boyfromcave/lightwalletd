@@ -42,6 +42,9 @@ dollar backed by YEC in vaults (`1 YED = $1`), as the first application.
   older one, another network, a network without a Bonsai height) makes the call fail with
   `InvalidArgument` "Invalid address". The pre-D-9 post-quantum form (`sq4…`,
   `yb5…`: two version bytes and a scheme byte) is refused.
+  `GetTaddressTxids` and `GetAddressUtxos` answers carry the gRPC trailer `address-index-height`, the block up
+  to which they are complete: this server's tip when the question came. It is exact with one node behind the
+  server; with several, a node behind the others can answer from fewer blocks.
 - **Fees:** the service publishes the node's fee parameters: the protocol fee in dollars of the
   debt, and the network fee in dollars per KB at the attested price, which is what a light wallet
   uses to price a post-quantum or Yellowback transaction by size. `SendTransaction` resubmits a
