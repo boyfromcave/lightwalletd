@@ -1,0 +1,14 @@
+{
+ "bucket": "medium",
+ "sla_days": 90,
+ "findings": [
+  {
+   "fingerprint": "eb32ad09b4fd524a",
+   "rule": "go.grpc.security.grpc-server-insecure-connection",
+   "path": "frontend/index_height_test.go",
+   "line": 52,
+   "first_seen": "2026-12-24",
+   "due": "2027-03-24"
+  }
+ ]
+}
