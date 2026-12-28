@@ -397,10 +397,11 @@ impl Host {
             // boundary after `since` (oldest first, at most SYNC_MAX_PERIODS).
             "yh_getsyncroots" => {
                 let h = self.latest_boundary().ok_or("no boundary yet")?;
-                let since = u(0).map(|x| x as u32);
+                let since = u(0);
                 let counts: Vec<Value> = self
                     .snaps
-                    .range(since.map(|x| x + 1).unwrap_or(0)..=h)
+                    .range(..=h)
+                    .filter(|(bh, _)| since.is_none_or(|x| **bh as u64 > x))
                     .map(|(bh, sn)| json!({"h": bh, "n": sn.n}))
                     .collect();
                 if counts.len() > SYNC_MAX_PERIODS {
@@ -524,7 +525,7 @@ impl Host {
                 let k = (u(0).ok_or("yh_fetchmailbox [epoch, bucket, page]")? as u32, u(1).ok_or("bucket")? as u32);
                 let page = u(2).unwrap_or(0) as usize;
                 let v = self.mailbox.get(&k).cloned().unwrap_or_default();
-                let items: Vec<String> = v.iter().skip(page * MAILBOX_PAGE).take(MAILBOX_PAGE).map(|x| hx(x)).collect();
+                let items: Vec<String> = v.iter().skip(page.saturating_mul(MAILBOX_PAGE)).take(MAILBOX_PAGE).map(|x| hx(x)).collect();
                 Ok(json!({"entries": items, "pages": v.len().div_ceil(MAILBOX_PAGE).max(1)}))
             }
             _ => Err(format!("unknown method {method}")),
