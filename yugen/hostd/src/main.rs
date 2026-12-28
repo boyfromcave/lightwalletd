@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use yugen_hostd::host::Host;
 use yugen_hostd::rpc::Rpc;
+use yugen_hostd::server::lock;
 
 fn main() {
     let mut o = std::collections::HashMap::new();
@@ -44,9 +45,9 @@ fn main() {
     std::thread::spawn(move || yugen_hostd::server::serve(listener, h));
     let poll = std::time::Duration::from_millis(g("poll_ms", "500").parse().unwrap_or(500));
     loop {
-        let r = host.lock().unwrap().poll(&node);
+        let r = lock(&host).poll(&node);
         if let Err(e) = r {
-            host.lock().unwrap().log(&format!("poll error: {e}"));
+            lock(&host).log(&format!("poll error: {e}"));
         }
         std::thread::sleep(poll);
     }

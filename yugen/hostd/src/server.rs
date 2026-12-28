@@ -4,11 +4,17 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::{Arc, Mutex};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{json, Value};
 
 use crate::host::Host;
+
+/// The host behind its lock.
+pub fn lock(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
+    host.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 fn handle(mut s: TcpStream, host: &Arc<Mutex<Host>>) -> std::io::Result<()> {
     let mut r = BufReader::new(s.try_clone()?);
@@ -32,9 +38,9 @@ fn handle(mut s: TcpStream, host: &Arc<Mutex<Host>>) -> std::io::Result<()> {
     let method = req["method"].as_str().unwrap_or("").to_string();
     let params = req["params"].clone();
     let res = {
-        let mut h = host.lock().unwrap();
+        let mut h = lock(host);
         h.log_request(&method, &params);
-        h.call(&method, &params)
+        catch_unwind(AssertUnwindSafe(|| h.call(&method, &params))).unwrap_or_else(|_| Err("internal error".into()))
     };
     let out = match res {
         Ok(v) => json!({"result": v, "error": null, "id": req["id"]}),
